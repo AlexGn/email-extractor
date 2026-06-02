@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+:root {
+  --popup-width: 380px;
+  --popup-max-height: 600px;
+}
+
+html,
+body,
+#root {
+  width: var(--popup-width);
+  max-height: var(--popup-max-height);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.2);
+  }
+}

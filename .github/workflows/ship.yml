@@ -1,0 +1,64 @@
+name: Ship
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile TypeScript
+        run: npm run compile
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run unit tests
+        run: npm run test
+
+      - name: Build extension
+        run: npm run build
+
+      - name: Run E2E tests
+        run: npm run test:e2e
+
+      - name: Validate manifest
+        run: node scripts/validate-manifest.js
+
+      - name: Zip extension
+        run: npm run zip
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-zips
+          path: .output/*.zip
+
+      # Uncomment to publish to Chrome Web Store via WXT action.
+      # Requires CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN, CWS_APP_ID secrets.
+      # - name: Publish to Chrome Web Store
+      #   uses: wxt-dev/chrome-webstore-publish@main
+      #   with:
+      #     extensionId: ${{ secrets.CWS_APP_ID }}
+      #     clientId: ${{ secrets.CWS_CLIENT_ID }}
+      #     clientSecret: ${{ secrets.CWS_CLIENT_SECRET }}
+      #     refreshToken: ${{ secrets.CWS_REFRESH_TOKEN }}
+      #     zipFile: .output/*.zip
