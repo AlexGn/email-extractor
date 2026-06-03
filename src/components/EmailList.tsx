@@ -50,6 +50,7 @@ export default function EmailList({ emails, onCopy, onCopyAll }: EmailListProps)
         {emails.map((email: ExtractedEmail) => (
           <li
             key={email.address}
+            data-testid="email-item"
             className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors"
           >
             <Mail size={16} className="shrink-0 text-slate-400 dark:text-slate-500" />

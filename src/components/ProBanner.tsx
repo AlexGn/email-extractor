@@ -12,7 +12,10 @@ export default function ProBanner({ totalAvailable, onUpgrade }: ProBannerProps)
   const hiddenCount = Math.max(0, totalAvailable - freeLimit);
 
   return (
-    <div className="mx-4 my-3 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 p-4 text-white shadow-sm">
+    <div
+      data-testid="pro-banner"
+      className="mx-4 my-3 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 p-4 text-white shadow-sm"
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1">
           <p className="text-sm font-semibold">
