@@ -48,21 +48,11 @@ async function handleMessage(message: unknown): Promise<unknown> {
   const type = msg["type"];
 
   switch (type) {
-    case "EXTRACT_NOW": {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab?.id === undefined) {
-        throw new Error("No active tab");
-      }
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        files: ["/content-scripts/email-extractor.js"],
-      });
-      return { kind: "success", message: "Extraction triggered" };
-    }
-
-    case "GET_EXTRACTIONS": {
+    case "GET_EXTRACTIONS":
+    case "REFRESH_DATA": {
       const data = await chrome.storage.local.get("extractions");
-      return data["extractions"] ?? [];
+      const extractions: unknown = data["extractions"];
+      return { extractions: Array.isArray(extractions) ? extractions : [] };
     }
 
     case "CLEAR_EXTRACTIONS": {
@@ -70,8 +60,9 @@ async function handleMessage(message: unknown): Promise<unknown> {
       return { kind: "success", message: "Extractions cleared" };
     }
 
-    default:
-      throw new Error(`Unknown message type: ${String(type)}`);
+    default: {
+      return { kind: "error", message: `Unknown type: ${String(type)}` };
+    }
   }
 }
 

@@ -2,15 +2,15 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import type { JSX } from "react";
 import type { StorageEntry, ExtractedEmail, UserPreferences } from "@/lib/types";
 import { FREE_TIER_LIMIT } from "@/lib/types";
+import { STRIPE_PAYMENT_LINK_URL } from "@/lib/constants";
 import EmailList from "@/components/EmailList";
 import ExportButton from "@/components/ExportButton";
 import ProBanner from "@/components/ProBanner";
-import { Mail, Zap, ChevronDown, Download } from "lucide-react";
-
-const STRIPE_PAYMENT_LINK = "https://buy.stripe.com/YOUR_PAYMENT_LINK";
+import { Mail, RefreshCw, Zap, ChevronDown, Download } from "lucide-react";
+import { copyToClipboard } from "@/lib/utils";
 
 interface PopupMessage {
-  readonly type: "GET_EXTRACTIONS" | "EXTRACT_NOW";
+  readonly type: "GET_EXTRACTIONS" | "CLEAR_EXTRACTIONS" | "REFRESH_DATA";
 }
 
 interface GetExtractionsResponse {
@@ -26,36 +26,65 @@ function isGetExtractionsResponse(value: unknown): value is GetExtractionsRespon
   );
 }
 
-function parseEmailToExtracted(email: string): ExtractedEmail {
+function parseEmailToExtracted(
+  email: string,
+  source: "mailto" | "regex" = "regex"
+): ExtractedEmail {
   const parts = email.split("@");
   const domain = parts.length > 1 ? (parts[parts.length - 1] ?? "unknown") : "unknown";
   return {
     address: email,
-    source: "regex",
+    source,
     domain,
   };
 }
 
 export default function App(): JSX.Element {
   const [extractions, setExtractions] = useState<readonly StorageEntry[]>([]);
+  const [currentUrl, setCurrentUrl] = useState<string>("");
   const [hasPro, setHasPro] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [blockedEmails, setBlockedEmails] = useState<readonly string[]>([]);
+  const [newBlocked, setNewBlocked] = useState<string>("");
 
-  const totalEmails: number = useMemo(() => {
-    return extractions.reduce((sum: number, entry: StorageEntry) => sum + entry.count, 0);
-  }, [extractions]);
+  // Get current tab's URL
+  useEffect(() => {
+    const getTabUrl = async (): Promise<void> => {
+      try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab?.url !== undefined && tab.url.length > 0) {
+          setCurrentUrl(tab.url);
+        }
+      } catch {
+        // Silent fail — will show all extractions if URL can't be determined
+      }
+    };
+    void getTabUrl();
+  }, []);
+
+  // Filter to current page only
+  const pageExtractions = useMemo(() => {
+    if (currentUrl.length === 0) {
+      return extractions;
+    }
+    return extractions.filter((entry) => entry.url === currentUrl);
+  }, [extractions, currentUrl]);
+
+  const filteredEmails: ExtractedEmail[] = useMemo(() => {
+    const all = pageExtractions.flatMap((entry: StorageEntry) => [...entry.emails]);
+    return all
+      .filter((e) => !blockedEmails.includes(e.address.toLowerCase()))
+      .map((e) => parseEmailToExtracted(e.address, e.source));
+  }, [pageExtractions, blockedEmails]);
 
   const displayedEmails: ExtractedEmail[] = useMemo(() => {
-    const allEmails: string[] = extractions.flatMap((entry: StorageEntry) => [...entry.emails]);
-    const limitedEmails: string[] = hasPro ? allEmails : allEmails.slice(0, FREE_TIER_LIMIT);
-    return limitedEmails.map(parseEmailToExtracted);
-  }, [extractions, hasPro]);
+    return hasPro ? filteredEmails : filteredEmails.slice(0, FREE_TIER_LIMIT);
+  }, [filteredEmails, hasPro]);
 
-  const allEmailAddresses: string[] = useMemo(() => {
-    return extractions.flatMap((entry: StorageEntry) => [...entry.emails]);
-  }, [extractions]);
+  const allEmailAddresses: string[] = filteredEmails.map((e) => e.address);
 
   useEffect(() => {
     const loadData = async (): Promise<void> => {
@@ -64,8 +93,12 @@ export default function App(): JSX.Element {
         setError(null);
 
         const prefsData = await chrome.storage.local.get("preferences");
-        const preferences = (prefsData["preferences"] ?? { hasPro: false }) as UserPreferences;
+        const preferences = (prefsData["preferences"] ?? {
+          hasPro: false,
+          blockedEmails: [],
+        }) as UserPreferences;
         setHasPro(preferences.hasPro);
+        setBlockedEmails(preferences.blockedEmails);
 
         const response = (await chrome.runtime.sendMessage({
           type: "GET_EXTRACTIONS",
@@ -83,16 +116,16 @@ export default function App(): JSX.Element {
     void loadData();
   }, []);
 
-  const handleExtractNow = useCallback(async (): Promise<void> => {
+  const handleRefresh = useCallback(async (): Promise<void> => {
     try {
       setLoading(true);
-      await chrome.runtime.sendMessage({ type: "EXTRACT_NOW" } as PopupMessage);
+      setError(null);
       const response = (await chrome.runtime.sendMessage({
-        type: "GET_EXTRACTIONS",
+        type: "REFRESH_DATA",
       } as PopupMessage)) as unknown;
       setExtractions(isGetExtractionsResponse(response) ? response.extractions : []);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Extraction failed";
+      const message = err instanceof Error ? err.message : "Refresh failed";
       setError(message);
     } finally {
       setLoading(false);
@@ -100,19 +133,71 @@ export default function App(): JSX.Element {
   }, []);
 
   const handleCopy = useCallback((email: string): void => {
-    void navigator.clipboard.writeText(email);
+    void copyToClipboard(email);
   }, []);
 
   const handleCopyAll = useCallback((): void => {
     const text = allEmailAddresses.join("\n");
-    void navigator.clipboard.writeText(text);
+    void copyToClipboard(text);
   }, [allEmailAddresses]);
 
   const handleUpgrade = useCallback((): void => {
-    window.open(STRIPE_PAYMENT_LINK, "_blank", "noopener,noreferrer");
+    window.open(STRIPE_PAYMENT_LINK_URL, "_blank", "noopener,noreferrer");
   }, []);
 
-  const isLimited: boolean = !hasPro && totalEmails > FREE_TIER_LIMIT;
+  const handleClearHistory = useCallback(async (): Promise<void> => {
+    try {
+      // Only clear extractions for the current page
+      const data = await chrome.storage.local.get("extractions");
+      const allExtractions: unknown = data["extractions"];
+      const existing = Array.isArray(allExtractions) ? (allExtractions as unknown[]) : [];
+      const filtered = existing.filter((entry) => {
+        if (typeof entry !== "object" || entry === null) {
+          return false;
+        }
+        return (entry as Record<string, unknown>)["url"] !== currentUrl;
+      });
+      await chrome.storage.local.set({ extractions: filtered });
+      // Reload to reflect changes
+      const response = (await chrome.runtime.sendMessage({
+        type: "GET_EXTRACTIONS",
+      } as PopupMessage)) as unknown;
+      setExtractions(isGetExtractionsResponse(response) ? response.extractions : []);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to clear";
+      setError(message);
+    }
+  }, [currentUrl]);
+
+  const handleAddBlocked = useCallback(async (): Promise<void> => {
+    const email = newBlocked.trim().toLowerCase();
+    if (!email || blockedEmails.includes(email)) {
+      return;
+    }
+    const updated = [...blockedEmails, email];
+    setBlockedEmails(updated);
+    setNewBlocked("");
+    const prefsData = await chrome.storage.local.get("preferences");
+    const prefs = (prefsData["preferences"] ?? {}) as UserPreferences;
+    await chrome.storage.local.set({
+      preferences: { ...prefs, blockedEmails: updated },
+    });
+  }, [blockedEmails, newBlocked]);
+
+  const handleRemoveBlocked = useCallback(
+    async (email: string): Promise<void> => {
+      const updated = blockedEmails.filter((e) => e !== email);
+      setBlockedEmails(updated);
+      const prefsData = await chrome.storage.local.get("preferences");
+      const prefs = (prefsData["preferences"] ?? {}) as UserPreferences;
+      await chrome.storage.local.set({
+        preferences: { ...prefs, blockedEmails: updated },
+      });
+    },
+    [blockedEmails]
+  );
+
+  const isLimited: boolean = !hasPro && filteredEmails.length > FREE_TIER_LIMIT;
 
   return (
     <div className="flex flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-0">
@@ -142,19 +227,21 @@ export default function App(): JSX.Element {
 
         <EmailList emails={displayedEmails} onCopy={handleCopy} onCopyAll={handleCopyAll} />
 
-        {isLimited && <ProBanner totalAvailable={totalEmails} onUpgrade={handleUpgrade} />}
+        {isLimited && (
+          <ProBanner totalAvailable={filteredEmails.length} onUpgrade={handleUpgrade} />
+        )}
       </main>
 
       {/* Action Bar */}
       <footer className="flex items-center gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
         <button
           type="button"
-          onClick={() => void handleExtractNow()}
+          onClick={() => void handleRefresh()}
           disabled={loading}
           className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
-          <Zap size={16} />
-          {loading ? "Extracting..." : "Extract Now"}
+          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+          {loading ? "Refreshing..." : "Refresh"}
         </button>
 
         <div className="relative">
@@ -200,7 +287,91 @@ export default function App(): JSX.Element {
             </>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSettingsOpen((prev) => !prev);
+          }}
+          className="inline-flex items-center px-2 py-2 rounded-md text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+          title="Settings"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H2a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V2a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H22a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
       </footer>
+
+      {/* Settings Panel */}
+      {settingsOpen && (
+        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-sm">
+          <div className="flex items-center justify-between mb-3">
+            <span className="font-medium text-slate-700 dark:text-slate-300">Settings</span>
+            <button
+              type="button"
+              onClick={() => void handleClearHistory()}
+              className="text-xs text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+            >
+              Clear History
+            </button>
+          </div>
+
+          <div className="mb-2">
+            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">
+              Hide my email from results
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="email"
+                value={newBlocked}
+                onChange={(e) => {
+                  setNewBlocked(e.target.value);
+                }}
+                placeholder="your@email.com"
+                className="flex-1 px-2 py-1.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              />
+              <button
+                type="button"
+                onClick={() => void handleAddBlocked()}
+                className="px-2 py-1.5 text-xs rounded bg-blue-600 text-white hover:bg-blue-700"
+              >
+                Hide
+              </button>
+            </div>
+          </div>
+
+          {blockedEmails.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-2">
+              {blockedEmails.map((email) => (
+                <span
+                  key={email}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] dark:bg-slate-800 dark:text-slate-300"
+                >
+                  {email}
+                  <button
+                    type="button"
+                    onClick={() => void handleRemoveBlocked(email)}
+                    className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

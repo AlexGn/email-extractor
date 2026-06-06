@@ -16,10 +16,15 @@ export interface ExtractionResult {
   readonly timestamp: number;
 }
 
+export interface StoredEmail {
+  readonly address: string;
+  readonly source: "mailto" | "regex";
+}
+
 export interface StorageEntry {
   readonly id: string;
   readonly url: string;
-  readonly emails: readonly string[];
+  readonly emails: readonly StoredEmail[];
   readonly count: number;
   readonly timestamp: number;
 }
@@ -27,6 +32,7 @@ export interface StorageEntry {
 export interface UserPreferences {
   readonly defaultExportFormat: "csv" | "json" | "txt";
   readonly hasPro: boolean;
+  readonly blockedEmails: readonly string[];
 }
 
 /** Free tier limits. Imported from constants for auditability. */

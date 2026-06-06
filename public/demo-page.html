@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stripe — Contact Us</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.6;
+      color: #425466;
+      background: #f6f9fc;
+    }
+    header {
+      background: #fff;
+      border-bottom: 1px solid #e3e8ee;
+      padding: 1.5rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #635bff;
+      letter-spacing: -0.5px;
+    }
+    nav a {
+      margin-left: 2rem;
+      color: #425466;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.95rem;
+    }
+    nav a:hover { color: #635bff; }
+    .hero {
+      background: linear-gradient(135deg, #635bff 0%, #8b5cf6 100%);
+      color: white;
+      padding: 5rem 2rem;
+      text-align: center;
+    }
+    .hero h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      letter-spacing: -1px;
+    }
+    .hero p {
+      font-size: 1.2rem;
+      opacity: 0.9;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 3rem 2rem;
+    }
+    .contact-section {
+      background: white;
+      border-radius: 12px;
+      padding: 2.5rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .contact-section h2 {
+      color: #0a2540;
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .contact-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.5rem;
+      margin-top: 1.5rem;
+    }
+    .contact-card {
+      border: 1px solid #e3e8ee;
+      border-radius: 8px;
+      padding: 1.5rem;
+      transition: box-shadow 0.2s;
+    }
+    .contact-card:hover {
+      box-shadow: 0 4px 12px rgba(99,91,255,0.08);
+    }
+    .contact-card h3 {
+      color: #0a2540;
+      font-size: 1rem;
+      margin-bottom: 0.5rem;
+    }
+    .contact-card p {
+      color: #6a7c8f;
+      font-size: 0.9rem;
+      margin-bottom: 0.75rem;
+    }
+    .contact-card a {
+      color: #635bff;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.9rem;
+    }
+    .contact-card a:hover { text-decoration: underline; }
+    .team-section {
+      background: white;
+      border-radius: 12px;
+      padding: 2.5rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .team-section h2 {
+      color: #0a2540;
+      font-size: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+    }
+    .team-member {
+      text-align: center;
+      padding: 1.5rem;
+      border: 1px solid #e3e8ee;
+      border-radius: 8px;
+    }
+    .avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #635bff, #8b5cf6);
+      margin: 0 auto 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+    .team-member h4 {
+      color: #0a2540;
+      margin-bottom: 0.25rem;
+    }
+    .team-member span {
+      color: #6a7c8f;
+      font-size: 0.85rem;
+    }
+    .team-member .email {
+      display: block;
+      margin-top: 0.75rem;
+      color: #635bff;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    footer {
+      background: #0a2540;
+      color: #8898aa;
+      padding: 3rem 2rem;
+      margin-top: 3rem;
+    }
+    footer .footer-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 2rem;
+    }
+    footer h4 {
+      color: white;
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    footer a {
+      color: #8898aa;
+      text-decoration: none;
+      display: block;
+      margin-bottom: 0.5rem;
+      font-size: 0.9rem;
+    }
+    footer a:hover { color: white; }
+    .hidden-test {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">stripe</div>
+    <nav>
+      <a href="#">Products</a>
+      <a href="#">Solutions</a>
+      <a href="#">Developers</a>
+      <a href="#">Resources</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Get in touch</h1>
+    <p>We're here to help. Reach out to the right team and we'll get back to you within 24 hours.</p>
+  </section>
+
+  <div class="container" id="contact">
+
+    <section class="contact-section">
+      <h2>General Inquiries</h2>
+      <p>For questions about Stripe products, partnerships, or press inquiries, contact our teams directly.</p>
+
+      <div class="contact-grid">
+        <div class="contact-card">
+          <h3>Sales</h3>
+          <p>Interested in Stripe for your business? Our sales team is ready to help.</p>
+          <a href="mailto:hello@stripe.com">hello@stripe.com</a>
+        </div>
+        <div class="contact-card">
+          <h3>Support</h3>
+          <p>Need help with your account? Our support team is available 24/7.</p>
+          <a href="mailto:support@stripe.com">support@stripe.com</a>
+        </div>
+        <div class="contact-card">
+          <h3>Press</h3>
+          <p>Media inquiries, press kits, and interview requests.</p>
+          <a href="mailto:press@stripe.com">press@stripe.com</a>
+        </div>
+        <div class="contact-card">
+          <h3>Legal</h3>
+          <p>Legal notices, DMCA requests, and compliance questions.</p>
+          <a href="mailto:legal@stripe.com?cc=privacy@stripe.com">legal@stripe.com</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="team-section">
+      <h2>Leadership Team</h2>
+      <div class="team-grid">
+        <div class="team-member">
+          <div class="avatar">P</div>
+          <h4>Patrick C.</h4>
+          <span>CEO</span>
+          <span class="email">partners@stripe.com</span>
+        </div>
+        <div class="team-member">
+          <div class="avatar">J</div>
+          <h4>John C.</h4>
+          <span>CTO</span>
+          <span class="email">john@stripe.com</span>
+        </div>
+        <div class="team-member">
+          <div class="avatar">C</div>
+          <h4>Claire H.</h4>
+          <span>Head of Design</span>
+          <span class="email">claire@stripe.com</span>
+        </div>
+        <div class="team-member">
+          <div class="avatar">W</div>
+          <h4>Will G.</h4>
+          <span>Head of Engineering</span>
+          <span class="email">will@stripe.com</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact-section" style="margin-top: 2rem;">
+      <h2>Additional Contacts</h2>
+      <p>If you need to reach our security team, report a vulnerability, or request enterprise pricing, use the contacts below.</p>
+      <ul style="margin-top: 1rem; padding-left: 1.5rem; color: #425466;">
+        <li>Security issues: security@stripe.com</li>
+        <li>Enterprise sales: enterprise@stripe.com</li>
+        <li>Developer support: dev-support@stripe.com</li>
+        <li>Partnership inquiries: bizdev@stripe.com</li>
+        <li>Careers: jobs@stripe.com</li>
+      </ul>
+      <p style="margin-top: 1.5rem; padding: 1rem; background: #f6f9fc; border-radius: 8px; font-size: 0.9rem;">
+        <strong>Note:</strong> For urgent matters, you can also reach us at urgent@stripe.com or call our emergency line. General questions should go to hello@stripe.com first.
+      </p>
+    </section>
+
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <div>
+        <h4>Product</h4>
+        <a href="#">Payments</a>
+        <a href="#">Billing</a>
+        <a href="#">Connect</a>
+        <a href="#">Identity</a>
+      </div>
+      <div>
+        <h4>Developers</h4>
+        <a href="#">Documentation</a>
+        <a href="#">API Reference</a>
+        <a href="#">API Status</a>
+        <a href="#">Open Source</a>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <a href="#">About</a>
+        <a href="#">Jobs</a>
+        <a href="#">Press</a>
+        <a href="#">Contact</a>
+      </div>
+      <div>
+        <h4>Support</h4>
+        <a href="#">Help Center</a>
+        <a href="#">Contact Sales</a>
+        <a href="#">System Status</a>
+        <a href="mailto:support@stripe.com">Email Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Hidden invalid emails for stress testing -->
+  <div class="hidden-test">
+    These should NOT be extracted:
+    @nope, nope@, a@b, user@.com, .user@domain.com, user@@domain.com, user@domain..com, user@domain.c
+  </div>
+
+</body>
+</html>

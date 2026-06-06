@@ -25,8 +25,8 @@ export default function EmailList({ emails, onCopy, onCopyAll }: EmailListProps)
     return (
       <div className="flex flex-col items-center justify-center px-4 py-10 text-center text-slate-500 dark:text-slate-400">
         <Mail size={32} className="mb-3 opacity-50" />
-        <p className="text-sm font-medium">No emails found.</p>
-        <p className="text-xs mt-1">Click 'Extract' on any page.</p>
+        <p className="text-sm font-medium">No emails on this page.</p>
+        <p className="text-xs mt-1">Try a different page or check back later.</p>
       </div>
     );
   }

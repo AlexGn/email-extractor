@@ -48,7 +48,7 @@ describe("Stress Tests", () => {
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, "text/html");
     // jsdom doesn't support innerText; use textContent for test compatibility
-    const text = doc.body.textContent ?? "";
+    const text = doc.body.textContent;
     const regexEmails = extractEmailsFromText(text);
     const mailtoEmails = extractEmailsFromMailtoLinks(doc);
     const all = deduplicateEmails([...mailtoEmails, ...regexEmails]);

@@ -6,13 +6,22 @@ declare module "wxt/browser" {
     | ""
     | "/"
     | "/background.js"
+    | "/content-scripts/email-extractor.js"
+    | "/demo-page.html"
     | "/icon.svg"
     | "/icon/128.png"
     | "/icon/16.png"
     | "/icon/32.png"
     | "/icon/48.png"
+    | "/popup-test.html"
     | "/popup.html"
     | "/privacy-policy.html"
+    | "/screenshot-demo.html"
+    | "/screenshots/screenshot-1.png"
+    | "/screenshots/screenshot-2.png"
+    | "/screenshots/screenshot-3.png"
+    | "/screenshots/screenshot-4.png"
+    | "/test-css.html"
   type HtmlPublicPath = Extract<PublicPath, `${string}.html`>
   export interface WxtRuntime {
     getURL(path: PublicPath): string;

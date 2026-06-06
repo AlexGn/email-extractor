@@ -20,12 +20,19 @@ test.describe("Popup", () => {
           {
             id: "ext-1",
             url: "https://example.com",
-            emails: ["alice@example.com", "bob@example.com", "charlie@example.com"],
-            count: 3,
+            emails: [
+              { address: "alice@example.com", source: "regex" },
+              { address: "bob@example.com", source: "regex" },
+              { address: "charlie@example.com", source: "regex" },
+              { address: "dave@example.com", source: "regex" },
+              { address: "eve@example.com", source: "regex" },
+              { address: "frank@example.com", source: "regex" },
+            ],
+            count: 6,
             timestamp: Date.now(),
           },
         ],
-        preferences: { hasPro: false, defaultExportFormat: "csv" },
+        preferences: { hasPro: false, defaultExportFormat: "csv", blockedEmails: [] },
       });
     });
 
@@ -33,10 +40,15 @@ test.describe("Popup", () => {
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
 
     const emailItems = page.locator("[data-testid='email-item']");
-    await expect(emailItems).toHaveCount(3);
+    // Free tier limits to 5 emails
+    await expect(emailItems).toHaveCount(5);
     await expect(page.locator("text=alice@example.com")).toBeVisible();
     await expect(page.locator("text=bob@example.com")).toBeVisible();
     await expect(page.locator("text=charlie@example.com")).toBeVisible();
+    await expect(page.locator("text=dave@example.com")).toBeVisible();
+    await expect(page.locator("text=eve@example.com")).toBeVisible();
+    // frank@example.com is hidden due to free tier limit
+    await expect(page.locator("text=frank@example.com")).not.toBeVisible();
 
     await expect(page.locator("[data-testid='pro-banner']")).toBeVisible();
 
@@ -54,12 +66,15 @@ test.describe("Popup", () => {
           {
             id: "ext-2",
             url: "https://test.com",
-            emails: ["one@test.com", "two@test.com"],
+            emails: [
+              { address: "one@test.com", source: "regex" },
+              { address: "two@test.com", source: "regex" },
+            ],
             count: 2,
             timestamp: Date.now(),
           },
         ],
-        preferences: { hasPro: true, defaultExportFormat: "txt" },
+        preferences: { hasPro: true, defaultExportFormat: "txt", blockedEmails: [] },
       });
     });
 

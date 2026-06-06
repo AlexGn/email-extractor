@@ -1,4 +1,5 @@
 import { defineConfig } from "wxt";
+import tailwindcss from "@tailwindcss/vite";
 
 // See https://wxt.dev/api/config.html
 export default defineConfig({
@@ -16,7 +17,11 @@ export default defineConfig({
     content_security_policy: {
       extension_pages: "script-src 'self'; object-src 'none'",
     },
+    homepage_url: "https://melodic-entremet-810595.netlify.app/privacy-policy.html",
   },
+  vite: () => ({
+    plugins: [tailwindcss()],
+  }),
   webExt: {
     chromiumBinary: process.env.CHROME_PATH,
   },

@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import type { JSX } from "react";
 import { Copy, Check } from "lucide-react";
+import { copyToClipboard } from "@/lib/utils";
 
 interface CopyButtonProps {
   readonly text: string;
@@ -12,15 +13,13 @@ export default function CopyButton({ text, size = "md", onCopy }: CopyButtonProp
   const [copied, setCopied] = useState<boolean>(false);
 
   const handleClick = useCallback(async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const success = await copyToClipboard(text);
+    if (success) {
       setCopied(true);
       onCopy?.();
       window.setTimeout(() => {
         setCopied(false);
       }, 2000);
-    } catch {
-      // Silently fail if clipboard access is denied
     }
   }, [text, onCopy]);
 

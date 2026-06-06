@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "wxt",
     "dev:firefox": "wxt -b firefox",
-    "build": "wxt build",
+    "build": "wxt build && node scripts/inline-css.mjs && node scripts/flatten-css.mjs",
     "build:firefox": "wxt build -b firefox",
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
@@ -31,7 +31,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
-    "@playwright/test": "^1.50.0",
+    "@playwright/test": "^1.60.0",
+    "@tailwindcss/vite": "^4.3.0",
     "@types/chrome": "^0.0.301",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",

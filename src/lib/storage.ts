@@ -50,16 +50,25 @@ function isQuotaError(error: unknown): boolean {
   );
 }
 
+function isStoredEmail(value: unknown): value is { address: string; source: "mailto" | "regex" } {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const v = value as Record<string, unknown>;
+  return typeof v["address"] === "string" && (v["source"] === "mailto" || v["source"] === "regex");
+}
+
 function isStorageEntry(value: unknown): value is StorageEntry {
   if (typeof value !== "object" || value === null) {
     return false;
   }
   const v = value as Record<string, unknown>;
+  const emails = v["emails"];
   return (
     typeof v["id"] === "string" &&
     typeof v["url"] === "string" &&
-    Array.isArray(v["emails"]) &&
-    (v["emails"] as unknown[]).every((e: unknown) => typeof e === "string") &&
+    Array.isArray(emails) &&
+    (emails as unknown[]).every(isStoredEmail) &&
     typeof v["count"] === "number" &&
     typeof v["timestamp"] === "number"
   );
@@ -70,11 +79,13 @@ function isUserPreferences(value: unknown): value is UserPreferences {
     return false;
   }
   const v = value as Record<string, unknown>;
+  const blocked = v["blockedEmails"];
   return (
     (v["defaultExportFormat"] === "csv" ||
       v["defaultExportFormat"] === "json" ||
       v["defaultExportFormat"] === "txt") &&
-    typeof v["hasPro"] === "boolean"
+    typeof v["hasPro"] === "boolean" &&
+    (blocked === undefined || Array.isArray(blocked))
   );
 }
 
@@ -89,12 +100,14 @@ export async function saveExtraction(result: ExtractionResult): Promise<StorageE
     const entry: StorageEntry = {
       id: `${Date.now().toString()}-${Math.random().toString(36).slice(2)}`,
       url: result.url,
-      emails: result.emails.map((e) => e.address),
+      emails: result.emails.map((e) => ({ address: e.address, source: e.source })),
       count: result.count,
       timestamp: result.timestamp,
     };
 
-    const updated: StorageEntry[] = [...existing, entry];
+    // Replace existing entry for same URL, otherwise append
+    const filtered = existing.filter((e) => e.url !== result.url);
+    const updated: StorageEntry[] = [...filtered, entry];
     await setStorageItems({ [STORAGE_KEYS.extractions]: updated });
     return entry;
   } catch (error) {
@@ -132,6 +145,7 @@ export async function getPreferences(): Promise<UserPreferences> {
   const defaults: UserPreferences = {
     defaultExportFormat: "csv",
     hasPro: false,
+    blockedEmails: [],
   };
 
   try {
