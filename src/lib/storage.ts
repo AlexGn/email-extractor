@@ -85,7 +85,8 @@ function isUserPreferences(value: unknown): value is UserPreferences {
       v["defaultExportFormat"] === "json" ||
       v["defaultExportFormat"] === "txt") &&
     typeof v["hasPro"] === "boolean" &&
-    (blocked === undefined || Array.isArray(blocked))
+    Array.isArray(blocked) &&
+    (blocked as unknown[]).every((e) => typeof e === "string")
   );
 }
 

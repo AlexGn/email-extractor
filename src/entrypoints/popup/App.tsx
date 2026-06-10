@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import type { JSX } from "react";
-import type { StorageEntry, ExtractedEmail, UserPreferences } from "@/lib/types";
+import type { StorageEntry, ExtractedEmail } from "@/lib/types";
 import { FREE_TIER_LIMIT } from "@/lib/types";
 import { STRIPE_PAYMENT_LINK_URL } from "@/lib/constants";
 import EmailList from "@/components/EmailList";
@@ -8,6 +8,7 @@ import ExportButton from "@/components/ExportButton";
 import ProBanner from "@/components/ProBanner";
 import { Mail, RefreshCw, Zap, ChevronDown, Download } from "lucide-react";
 import { copyToClipboard } from "@/lib/utils";
+import { getExtractions, getPreferences, setPreferences } from "@/lib/storage";
 
 interface PopupMessage {
   readonly type: "GET_EXTRACTIONS" | "CLEAR_EXTRACTIONS" | "REFRESH_DATA";
@@ -92,11 +93,7 @@ export default function App(): JSX.Element {
         setLoading(true);
         setError(null);
 
-        const prefsData = await chrome.storage.local.get("preferences");
-        const preferences = (prefsData["preferences"] ?? {
-          hasPro: false,
-          blockedEmails: [],
-        }) as UserPreferences;
+        const preferences = await getPreferences();
         setHasPro(preferences.hasPro);
         setBlockedEmails(preferences.blockedEmails);
 
@@ -120,6 +117,15 @@ export default function App(): JSX.Element {
     try {
       setLoading(true);
       setError(null);
+      // Re-query current tab URL in case user switched tabs while popup open
+      try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab?.url !== undefined && tab.url.length > 0) {
+          setCurrentUrl(tab.url);
+        }
+      } catch {
+        // Keep existing currentUrl if query fails
+      }
       const response = (await chrome.runtime.sendMessage({
         type: "REFRESH_DATA",
       } as PopupMessage)) as unknown;
@@ -147,16 +153,13 @@ export default function App(): JSX.Element {
 
   const handleClearHistory = useCallback(async (): Promise<void> => {
     try {
-      // Only clear extractions for the current page
-      const data = await chrome.storage.local.get("extractions");
-      const allExtractions: unknown = data["extractions"];
-      const existing = Array.isArray(allExtractions) ? (allExtractions as unknown[]) : [];
-      const filtered = existing.filter((entry) => {
-        if (typeof entry !== "object" || entry === null) {
-          return false;
-        }
-        return (entry as Record<string, unknown>)["url"] !== currentUrl;
-      });
+      if (currentUrl.length === 0) {
+        setError("Cannot clear: current page URL unknown");
+        return;
+      }
+      // Use validated getExtractions to avoid writing back malformed data
+      const existing = await getExtractions();
+      const filtered = existing.filter((entry) => entry.url !== currentUrl);
       await chrome.storage.local.set({ extractions: filtered });
       // Reload to reflect changes
       const response = (await chrome.runtime.sendMessage({
@@ -177,22 +180,16 @@ export default function App(): JSX.Element {
     const updated = [...blockedEmails, email];
     setBlockedEmails(updated);
     setNewBlocked("");
-    const prefsData = await chrome.storage.local.get("preferences");
-    const prefs = (prefsData["preferences"] ?? {}) as UserPreferences;
-    await chrome.storage.local.set({
-      preferences: { ...prefs, blockedEmails: updated },
-    });
+    const prefs = await getPreferences();
+    await setPreferences({ ...prefs, blockedEmails: updated });
   }, [blockedEmails, newBlocked]);
 
   const handleRemoveBlocked = useCallback(
     async (email: string): Promise<void> => {
       const updated = blockedEmails.filter((e) => e !== email);
       setBlockedEmails(updated);
-      const prefsData = await chrome.storage.local.get("preferences");
-      const prefs = (prefsData["preferences"] ?? {}) as UserPreferences;
-      await chrome.storage.local.set({
-        preferences: { ...prefs, blockedEmails: updated },
-      });
+      const prefs = await getPreferences();
+      await setPreferences({ ...prefs, blockedEmails: updated });
     },
     [blockedEmails]
   );
