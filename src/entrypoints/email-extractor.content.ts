@@ -133,9 +133,10 @@ function setupSpaObserver(): void {
   }
 
   // Watch for DOM mutations that indicate navigation
+  let observer: MutationObserver | null = null;
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   if (document.body !== null) {
-    const observer = new MutationObserver(() => {
+    observer = new MutationObserver(() => {
       debouncedExtract();
     });
 
@@ -143,19 +144,61 @@ function setupSpaObserver(): void {
 
     // Auto-disconnect after 5 seconds to avoid performance issues
     setTimeout(() => {
-      observer.disconnect();
+      if (observer !== null) {
+        observer.disconnect();
+        observer = null;
+      }
     }, 5000);
   }
 
   // Listen for browser navigation events
-  window.addEventListener("popstate", () => {
+  const onPopstate = (): void => {
     debouncedExtract();
-  });
+  };
+  const onHashchange = (): void => {
+    debouncedExtract();
+  };
 
-  window.addEventListener("hashchange", () => {
-    debouncedExtract();
+  window.addEventListener("popstate", onPopstate);
+  window.addEventListener("hashchange", onHashchange);
+
+  // Cleanup on page unload to prevent listener accumulation
+  window.addEventListener("beforeunload", () => {
+    window.removeEventListener("popstate", onPopstate);
+    window.removeEventListener("hashchange", onHashchange);
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer);
+    }
+    if (observer !== null) {
+      observer.disconnect();
+    }
   });
 }
+
+// Inject toast animation styles once at module initialization
+(function injectToastStyles(): void {
+  try {
+    const existing = document.getElementById("email-extractor-toast-style");
+    if (existing !== null) {
+      return;
+    }
+    const style = document.createElement("style");
+    style.id = "email-extractor-toast-style";
+    style.textContent = `
+      @keyframes emailExtractorSlideIn {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+      }
+      @keyframes emailExtractorSlideOut {
+        from { transform: translateX(0); opacity: 1; }
+        to { transform: translateX(100%); opacity: 0; }
+      }
+    `;
+    document.head.appendChild(style);
+  } catch {
+    // CSP may block inline style injection
+  }
+})();
 
 function showToast(message: string, variant: "success" | "warning" | "error") {
   const existing = document.getElementById("email-extractor-toast");
@@ -186,28 +229,15 @@ function showToast(message: string, variant: "success" | "warning" | "error") {
     font-weight: 500;
     z-index: 999999;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    animation: slideIn 0.3s ease-out;
+    animation: emailExtractorSlideIn 0.3s ease-out;
     pointer-events: none;
   `;
-
-  try {
-    const style = document.createElement("style");
-    style.textContent = `
-      @keyframes slideIn {
-        from { transform: translateX(100%); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-      }
-    `;
-    document.head.appendChild(style);
-  } catch {
-    // CSP may block inline style injection; toast still works without animation
-  }
 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   if (document.body !== null) {
     document.body.appendChild(toast);
     setTimeout(() => {
-      toast.style.animation = "slideIn 0.3s ease-out reverse";
+      toast.style.animation = "emailExtractorSlideOut 0.3s ease-out forwards";
       setTimeout(() => {
         if (toast.parentNode !== null) {
           toast.parentNode.removeChild(toast);

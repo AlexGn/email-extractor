@@ -1,8 +1,11 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import type { JSX } from "react";
 import type { ExtractedEmail } from "@/lib/types";
-import { Mail, Globe, Copy, Check } from "lucide-react";
+import { Mail, Globe, Copy, Check, AlertTriangle } from "lucide-react";
 import CopyButton from "./CopyButton";
+
+/** Cap visible emails to prevent popup freeze with massive lists. */
+const VISIBLE_EMAIL_CAP = 100;
 
 interface EmailListProps {
   readonly emails: readonly ExtractedEmail[];
@@ -20,6 +23,12 @@ export default function EmailList({ emails, onCopy, onCopyAll }: EmailListProps)
       setCopiedAll(false);
     }, 2000);
   }, [onCopyAll]);
+
+  const visibleEmails = useMemo(() => {
+    return emails.slice(0, VISIBLE_EMAIL_CAP);
+  }, [emails]);
+
+  const hiddenCount = emails.length - VISIBLE_EMAIL_CAP;
 
   if (emails.length === 0) {
     return (
@@ -47,7 +56,7 @@ export default function EmailList({ emails, onCopy, onCopyAll }: EmailListProps)
         </button>
       </div>
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-        {emails.map((email: ExtractedEmail) => (
+        {visibleEmails.map((email: ExtractedEmail) => (
           <li
             key={email.address}
             data-testid="email-item"
@@ -79,6 +88,15 @@ export default function EmailList({ emails, onCopy, onCopyAll }: EmailListProps)
             />
           </li>
         ))}
+        {hiddenCount > 0 && (
+          <li className="flex items-center gap-2 px-4 py-3 text-xs text-amber-700 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400">
+            <AlertTriangle size={14} />
+            <span>
+              {hiddenCount} more {hiddenCount === 1 ? "email" : "emails"} hidden. Use Copy All or
+              Export to access all {emails.length}.
+            </span>
+          </li>
+        )}
       </ul>
     </div>
   );

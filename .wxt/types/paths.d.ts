@@ -22,6 +22,7 @@ declare module "wxt/browser" {
     | "/screenshots/screenshot-3.png"
     | "/screenshots/screenshot-4.png"
     | "/test-css.html"
+    | "/test-page.html"
   type HtmlPublicPath = Extract<PublicPath, `${string}.html`>
   export interface WxtRuntime {
     getURL(path: PublicPath): string;

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Email Extractor — Test Page</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; line-height: 1.6; }
+    h1 { color: #2563eb; }
+    .section { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 20px 0; }
+    .email-count { font-weight: bold; color: #2563eb; }
+    code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>🔍 Email Extractor Test Page</h1>
+  <p>This page contains various email formats to test extraction. Load the extension, open the popup, and verify results.</p>
+
+  <div class="section">
+    <h2>📧 Basic Emails (expect 6)</h2>
+    <p>Contact us at <a href="mailto:hello@example.com">hello@example.com</a></p>
+    <p>Support: <a href="mailto:support@test.org?cc=boss@test.org&bcc=admin@test.org">support@test.org</a></p>
+    <p>Direct contact: john.doe@company.co.uk</p>
+    <p>Sales: jane+tag@subdomain.example.com</p>
+    <p>HR: careers@startup.io</p>
+    <p>Legal: legal@lawfirm.museum</p>
+  </div>
+
+  <div class="section">
+    <h2>🚫 Invalid / Edge Cases (expect 0)</h2>
+    <p>Not emails: @nope, nope@, a@b, user@.com, .user@domain.com</p>
+    <p>Code snippet: <code>const email = "user" + "@" + "domain";</code></p>
+    <p>IP-looking: admin@192.168.1.1</p>
+  </div>
+
+  <div class="section">
+    <h2>🔁 Duplicates (expect 1 unique)</h2>
+    <p>Same email repeated: hello@example.com, hello@example.com, hello@example.com</p>
+  </div>
+
+  <div class="section">
+    <h2>📊 Result Checklist</h2>
+    <ul>
+      <li>✅ Should find <span class="email-count">6 unique emails</span> total</li>
+      <li>✅ hello@example.com source = <code>mailto</code></li>
+      <li>✅ support@test.org source = <code>mailto</code></li>
+      <li>✅ boss@test.org found from CC</li>
+      <li>✅ admin@test.org found from BCC</li>
+      <li>✅ john.doe@company.co.uk domain = <code>company.co.uk</code></li>
+      <li>✅ No invalid emails extracted</li>
+      <li>✅ Toast notification appears on page load</li>
+      <li>✅ Popup shows "6 emails found"</li>
+      <li>✅ Copy All button works</li>
+      <li>✅ Export CSV downloads correctly</li>
+    </ul>
+  </div>
+
+  <script>
+    // SPA test: navigate programmatically after 5 seconds to test MutationObserver
+    setTimeout(() => {
+      const div = document.createElement('div');
+      div.className = 'section';
+      div.innerHTML = '<h2>🔄 SPA Dynamic Content</h2><p>Added via JS: new@spa-test.com</p>';
+      document.body.appendChild(div);
+    }, 5000);
+  </script>
+</body>
+</html>

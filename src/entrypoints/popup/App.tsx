@@ -42,7 +42,7 @@ function parseEmailToExtracted(
 
 export default function App(): JSX.Element {
   const [extractions, setExtractions] = useState<readonly StorageEntry[]>([]);
-  const [currentUrl, setCurrentUrl] = useState<string>("");
+  const [currentUrl, setCurrentUrl] = useState<string | null>(null);
   const [hasPro, setHasPro] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,9 +58,11 @@ export default function App(): JSX.Element {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (tab?.url !== undefined && tab.url.length > 0) {
           setCurrentUrl(tab.url);
+        } else {
+          setCurrentUrl(null);
         }
       } catch {
-        // Silent fail — will show all extractions if URL can't be determined
+        setCurrentUrl(null);
       }
     };
     void getTabUrl();
@@ -68,14 +70,30 @@ export default function App(): JSX.Element {
 
   // Filter to current page only
   const pageExtractions = useMemo(() => {
-    if (currentUrl.length === 0) {
-      return extractions;
+    if (currentUrl === null) {
+      // Cannot determine current tab — show nothing to prevent privacy leak
+      return [];
     }
     return extractions.filter((entry) => entry.url === currentUrl);
   }, [extractions, currentUrl]);
 
   const filteredEmails: ExtractedEmail[] = useMemo(() => {
-    const all = pageExtractions.flatMap((entry: StorageEntry) => [...entry.emails]);
+    const all = pageExtractions.flatMap((entry: StorageEntry) => {
+      // Defensive: corrupted entries may have non-array emails
+      if (!Array.isArray(entry.emails)) {
+        return [];
+      }
+      return entry.emails.filter(
+        (e): e is { address: string; source: "mailto" | "regex" } =>
+          typeof e === "object" &&
+          e !== null &&
+          "address" in e &&
+          typeof (e as Record<string, unknown>)["address"] === "string" &&
+          "source" in e &&
+          ((e as Record<string, unknown>)["source"] === "mailto" ||
+            (e as Record<string, unknown>)["source"] === "regex")
+      );
+    });
     return all
       .filter((e) => !blockedEmails.includes(e.address.toLowerCase()))
       .map((e) => parseEmailToExtracted(e.address, e.source));
@@ -85,7 +103,11 @@ export default function App(): JSX.Element {
     return hasPro ? filteredEmails : filteredEmails.slice(0, FREE_TIER_LIMIT);
   }, [filteredEmails, hasPro]);
 
-  const allEmailAddresses: string[] = filteredEmails.map((e) => e.address);
+  const allEmailAddresses: string[] = useMemo(() => {
+    // Respect free tier: only export emails the user can actually see
+    const visible = hasPro ? filteredEmails : filteredEmails.slice(0, FREE_TIER_LIMIT);
+    return visible.map((e) => e.address);
+  }, [filteredEmails, hasPro]);
 
   useEffect(() => {
     const loadData = async (): Promise<void> => {
@@ -122,9 +144,11 @@ export default function App(): JSX.Element {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (tab?.url !== undefined && tab.url.length > 0) {
           setCurrentUrl(tab.url);
+        } else {
+          setCurrentUrl(null);
         }
       } catch {
-        // Keep existing currentUrl if query fails
+        setCurrentUrl(null);
       }
       const response = (await chrome.runtime.sendMessage({
         type: "REFRESH_DATA",
@@ -153,7 +177,7 @@ export default function App(): JSX.Element {
 
   const handleClearHistory = useCallback(async (): Promise<void> => {
     try {
-      if (currentUrl.length === 0) {
+      if (currentUrl === null) {
         setError("Cannot clear: current page URL unknown");
         return;
       }
@@ -180,16 +204,28 @@ export default function App(): JSX.Element {
     const updated = [...blockedEmails, email];
     setBlockedEmails(updated);
     setNewBlocked("");
-    const prefs = await getPreferences();
-    await setPreferences({ ...prefs, blockedEmails: updated });
+    try {
+      const prefs = await getPreferences();
+      await setPreferences({ ...prefs, blockedEmails: updated });
+    } catch {
+      // Rollback optimistic UI on failure
+      setBlockedEmails(blockedEmails);
+      setError("Failed to save blocked email. Please try again.");
+    }
   }, [blockedEmails, newBlocked]);
 
   const handleRemoveBlocked = useCallback(
     async (email: string): Promise<void> => {
       const updated = blockedEmails.filter((e) => e !== email);
       setBlockedEmails(updated);
-      const prefs = await getPreferences();
-      await setPreferences({ ...prefs, blockedEmails: updated });
+      try {
+        const prefs = await getPreferences();
+        await setPreferences({ ...prefs, blockedEmails: updated });
+      } catch {
+        // Rollback optimistic UI on failure
+        setBlockedEmails(blockedEmails);
+        setError("Failed to remove blocked email. Please try again.");
+      }
     },
     [blockedEmails]
   );
